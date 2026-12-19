@@ -11,6 +11,13 @@ local SelectedTarget = nil
 local IsMinimized = false
 local AutoBuyPan = true
 local AutoStomp = true
+local PanEnabled = true
+
+-- HAND ATTACK
+local HandAttackEnabled = false
+local HandAttackDelay = 0.05
+local LastHandAttack = 0
+local PunchEvent = ReplicatedStorage:WaitForChild("PUNCHEVENT")
 
 local HitboxSetting = {
     Size = 15,
@@ -23,6 +30,7 @@ local HitboxSetting = {
     Body = false,
     Interval = 0.15,
 }
+
 local HitboxStore = {}
 local HitboxClock = 0
 local HitboxOn = false
@@ -361,6 +369,11 @@ local function FindPriorityIn(Container)
 end
 
 local function EnsureAnyTool(Char, Hum)
+    if not PanEnabled then
+        PunchTool = nil
+        return nil
+    end
+
     if PunchTool and PunchTool.Parent and PunchTool:IsDescendantOf(Char) and IsPriorityName(PunchTool.Name) then
         return PunchTool
     end
@@ -380,6 +393,24 @@ local function EnsureAnyTool(Char, Hum)
         return nil
     end
     return nil
+end
+
+-- THÁO CHẢO KHI TẮT
+local function UnequipPan()
+    local Char = Player.Character
+    local Hum = GetHumanoid(Char)
+
+    if not Char or not Hum then return end
+
+    local Tool = Char:FindFirstChildOfClass("Tool")
+
+    if Tool and IsPriorityName(Tool.Name) then
+        pcall(function()
+            Hum:UnequipTools()
+        end)
+    end
+
+    PunchTool = nil
 end
 
 local function TargetAlive()
@@ -555,7 +586,7 @@ ScreenGui.DisplayOrder = 999
 ScreenGui.Parent = Player:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 230, 0, 232)
+MainFrame.Size = UDim2.new(0, 230, 0, 292)
 MainFrame.Position = UDim2.new(0, 40, 0, 130)
 MainFrame.BackgroundColor3 = Color3.fromRGB(28, 28, 30)
 MainFrame.BorderSizePixel = 0
@@ -573,7 +604,7 @@ TitleLabel.BackgroundColor3 = Color3.fromRGB(18, 18, 20)
 TitleLabel.TextColor3 = Color3.fromRGB(235, 235, 235)
 TitleLabel.TextSize = 12
 TitleLabel.Font = Enum.Font.SourceSansBold
-TitleLabel.Text = "WZ TARGET"
+TitleLabel.Text = "Sora Đáng Yêu"
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 TitleLabel.Active = true
 TitleLabel.ZIndex = 11
@@ -675,9 +706,45 @@ local StompCorner = Instance.new("UICorner")
 StompCorner.CornerRadius = UDim.new(0, 6)
 StompCorner.Parent = StompBtn
 
+-- NÚT ĐÁNH TAY
+local HandAttackBtn = Instance.new("TextButton")
+HandAttackBtn.Size = UDim2.new(1, -16, 0, 26)
+HandAttackBtn.Position = UDim2.new(0, 8, 0, 136)
+HandAttackBtn.BackgroundColor3 = Color3.fromRGB(90, 90, 94)
+HandAttackBtn.TextColor3 = Color3.fromRGB(245, 245, 245)
+HandAttackBtn.TextSize = 11
+HandAttackBtn.Font = Enum.Font.SourceSansBold
+HandAttackBtn.Text = "Đánh tay: TẮT"
+HandAttackBtn.ZIndex = 12
+HandAttackBtn.Active = true
+HandAttackBtn.AutoButtonColor = true
+HandAttackBtn.Parent = Container
+
+local HandAttackCorner = Instance.new("UICorner")
+HandAttackCorner.CornerRadius = UDim.new(0, 6)
+HandAttackCorner.Parent = HandAttackBtn
+
+-- NÚT BẬT/TẮT CHẢO
+local PanAttackBtn = Instance.new("TextButton")
+PanAttackBtn.Size = UDim2.new(1, -16, 0, 26)
+PanAttackBtn.Position = UDim2.new(0, 8, 0, 166)
+PanAttackBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 70)
+PanAttackBtn.TextColor3 = Color3.fromRGB(245, 245, 245)
+PanAttackBtn.TextSize = 11
+PanAttackBtn.Font = Enum.Font.SourceSansBold
+PanAttackBtn.Text = "Chảo: BẬT"
+PanAttackBtn.ZIndex = 12
+PanAttackBtn.Active = true
+PanAttackBtn.AutoButtonColor = true
+PanAttackBtn.Parent = Container
+
+local PanAttackCorner = Instance.new("UICorner")
+PanAttackCorner.CornerRadius = UDim.new(0, 6)
+PanAttackCorner.Parent = PanAttackBtn
+
 local InfoLabel = Instance.new("TextLabel")
 InfoLabel.Size = UDim2.new(1, -16, 0, 50)
-InfoLabel.Position = UDim2.new(0, 8, 0, 136)
+InfoLabel.Position = UDim2.new(0, 8, 0, 196)
 InfoLabel.BackgroundTransparency = 1
 InfoLabel.TextColor3 = Color3.fromRGB(160, 220, 160)
 InfoLabel.TextSize = 10
@@ -961,6 +1028,42 @@ local function UpdateStompVisual()
     end
 end
 
+local function UpdateHandAttackVisual()
+    if HandAttackEnabled then
+        HandAttackBtn.Text = "Đánh tay: BẬT"
+        HandAttackBtn.BackgroundColor3 = Color3.fromRGB(0, 165, 80)
+    else
+        HandAttackBtn.Text = "Đánh tay: TẮT"
+        HandAttackBtn.BackgroundColor3 = Color3.fromRGB(90, 90, 94)
+    end
+end
+
+-- CẬP NHẬT GIAO DIỆN CHẢO
+local function UpdatePanAttackVisual()
+    if PanEnabled then
+        PanAttackBtn.Text = "Chảo: BẬT"
+        PanAttackBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 70)
+    else
+        PanAttackBtn.Text = "Chảo: TẮT"
+        PanAttackBtn.BackgroundColor3 = Color3.fromRGB(90, 90, 94)
+    end
+end
+
+HandAttackBtn.MouseButton1Click:Connect(function()
+    HandAttackEnabled = not HandAttackEnabled
+    UpdateHandAttackVisual()
+end)
+
+PanAttackBtn.MouseButton1Click:Connect(function()
+    PanEnabled = not PanEnabled
+
+    if not PanEnabled then
+        UnequipPan()
+    end
+
+    UpdatePanAttackVisual()
+end)
+
 BuyPanBtn.MouseButton1Click:Connect(function()
     AutoBuyPan = not AutoBuyPan
     UpdateBuyPanVisual()
@@ -984,7 +1087,7 @@ MinimizeBtn.MouseButton1Click:Connect(function()
         MinimizeBtn.Text = "+"
     else
         Container.Visible = true
-        MainFrame.Size = UDim2.new(0, 230, 0, 232)
+        MainFrame.Size = UDim2.new(0, 230, 0, 292)
         MinimizeBtn.Text = "-"
     end
 end)
@@ -1207,23 +1310,30 @@ task.spawn(function()
                     IsStomping = false
                     StompFiring = false
                     IsOnTarget = false
-                    if not TargetDead then
+
+                    -- CHỈ ĐÁNH BẰNG CHẢO KHI PanEnabled = true
+                    if not TargetDead and PanEnabled then
                         local Tool = Char:FindFirstChildOfClass("Tool")
                         local Now = os.clock()
+
                         if not Tool and (Now - LastEquipCheck >= EquipInterval) then
                             LastEquipCheck = Now
                             EnsureAnyTool(Char, Hum)
                             Tool = Char:FindFirstChildOfClass("Tool")
+
                         elseif Tool and not IsPriorityName(Tool.Name) then
                             if Now - LastEquipCheck >= EquipInterval then
                                 LastEquipCheck = Now
                                 local Backpack = Player:FindFirstChildOfClass("Backpack")
                                 local BagPrio = FindPriorityIn(Backpack)
                                 if BagPrio then
-                                    pcall(function() Hum:EquipTool(BagPrio) end)
+                                    pcall(function()
+                                        Hum:EquipTool(BagPrio)
+                                    end)
                                 end
                             end
                         end
+
                         if FirePanRemote then
                             if not panHitRemote or not panHitRemote.Parent then
                                 pcall(function()
@@ -1232,6 +1342,7 @@ task.spawn(function()
                                     panHitRemote = Net and Net:FindFirstChild("RE/panHit")
                                 end)
                             end
+
                             if panHitRemote and panHitRemote:IsA("RemoteEvent") then
                                 pcall(function()
                                     panHitRemote:FireServer(1)
@@ -1239,9 +1350,14 @@ task.spawn(function()
                                 PunchCount = PunchCount + 1
                             end
                         end
-                        if Tool and Tool.Parent == Char then
-                            pcall(function() Tool.Enabled = true end)
-                            pcall(function() Tool:Activate() end)
+
+                        if Tool and Tool.Parent == Char and IsPriorityName(Tool.Name) then
+                            pcall(function()
+                                Tool.Enabled = true
+                            end)
+                            pcall(function()
+                                Tool:Activate()
+                            end)
                         end
                     end
                 end
@@ -1345,6 +1461,21 @@ RunService.Heartbeat:Connect(function(Delta)
     end
 end)
 
+-- VÒNG LẶP ĐÁNH TAY RIÊNG
+RunService.Heartbeat:Connect(function()
+    if not HandAttackEnabled then return end
+
+    local Now = os.clock()
+    if Now - LastHandAttack < HandAttackDelay then return end
+    LastHandAttack = Now
+
+    if PunchEvent and PunchEvent.Parent then
+        pcall(function()
+            PunchEvent:FireServer(1)
+        end)
+    end
+end)
+
 task.spawn(function()
     while true do
         task.wait(1.0)
@@ -1398,3 +1529,5 @@ end)
 UpdateToggleVisual()
 UpdateBuyPanVisual()
 UpdateStompVisual()
+UpdateHandAttackVisual()
+UpdatePanAttackVisual()
